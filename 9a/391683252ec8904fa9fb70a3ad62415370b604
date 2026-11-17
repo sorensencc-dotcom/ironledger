@@ -1,0 +1,14 @@
+src/ironledger/ingest/formats/simplefin.py
+  h_b6ab47e9bb31bd 14-15,117-138,147
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9a391683252ec8904fa9fb70a3ad62415370b604",
+  "prompts": {},
+  "humans": {
+    "h_b6ab47e9bb31bd": {
+      "author": "Iron-Hammer <iron-hammer@ironledger.local>"
+    }
+  }
+}
