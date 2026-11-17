@@ -11,6 +11,8 @@ from pathlib import Path
 import sqlite3
 import ssl
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -112,10 +114,28 @@ def fetch_accounts(
         },
     )
     opener = make_no_redirect_opener(ssl_context=_make_tls_context(), pinned_ip=pinned_ip)
-    try:
-        with opener.open(req, timeout=30.0) as resp:
-            raw_bytes = resp.read()
-    except Exception:
+    last_exc: Exception | None = None
+    for attempt in range(3):
+        try:
+            with opener.open(req, timeout=90.0) as resp:
+                raw_bytes = resp.read()
+            last_exc = None
+            break
+        except (TimeoutError, urllib.error.URLError) as exc:
+            last_exc = exc
+            if attempt < 2:
+                time.sleep(2 ** attempt)
+        except Exception:
+            append_audit_event(
+                conn,
+                actor="system",
+                action="SIMPLEFIN_FETCH_ERROR",
+                target=mask_access_url(url),
+                result="error",
+            )
+            conn.commit()
+            raise
+    if last_exc is not None:
         append_audit_event(
             conn,
             actor="system",
@@ -124,7 +144,7 @@ def fetch_accounts(
             result="error",
         )
         conn.commit()
-        raise
+        raise last_exc
     ev_path = archive_evidence(raw_bytes, evidence_dir=evidence_dir)
     sha256 = hashlib.sha256(raw_bytes).hexdigest()
     append_audit_event(
