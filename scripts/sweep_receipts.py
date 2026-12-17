@@ -13,6 +13,18 @@ import os
 from pathlib import Path
 import re
 import sys
+import time
+
+try:
+    import keyring
+except ImportError:  # pragma: no cover - optional in minimal container envs
+    keyring = None
+
+
+KEYRING_SERVICE = "ironledger"
+KEYRING_USERNAME = "gmail_app_password"
+DEFAULT_TIMEOUT_SECONDS = 30
+DEFAULT_RETRIES = 3
 
 
 DEFAULT_QUERY = (
@@ -80,28 +92,101 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Optional Gmail label to remove after downloading (e.g. 'Z-Receipts')",
     )
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=DEFAULT_TIMEOUT_SECONDS,
+        help=f"IMAP socket timeout in seconds (default: {DEFAULT_TIMEOUT_SECONDS})",
+    )
+    parser.add_argument(
+        "--retries",
+        type=int,
+        default=DEFAULT_RETRIES,
+        help=f"Max connection attempts on transient network errors (default: {DEFAULT_RETRIES})",
+    )
     return parser.parse_args()
+
+
+def resolve_app_password(cli_password: str | None, user: str) -> str | None:
+    """Resolve Gmail App Password from CLI/env, keyring, or interactive prompt."""
+    if cli_password:
+        return cli_password.replace(" ", "")
+
+    if keyring is not None:
+        try:
+            stored = keyring.get_password(KEYRING_SERVICE, KEYRING_USERNAME)
+            if stored:
+                return stored.replace(" ", "")
+        except Exception:
+            pass
+
+    if sys.stdin is not None and sys.stdin.isatty():
+        prompted = getpass.getpass(f"Google App Password for {user}: ")
+        return prompted.replace(" ", "") if prompted else None
+
+    return None
+
+
+def _is_auth_failure(exc: BaseException) -> bool:
+    msg = str(exc).upper()
+    return "AUTHENTICATIONFAILED" in msg or "INVALID CREDENTIALS" in msg
+
+
+def connect_imap(user: str, app_password: str, timeout: float, retries: int) -> imaplib.IMAP4_SSL:
+    """Connect and authenticate to Gmail IMAP with bounded retries on transient errors."""
+    attempts = max(1, retries)
+    for attempt in range(1, attempts + 1):
+        try:
+            mail = imaplib.IMAP4_SSL("imap.gmail.com", 993, timeout=timeout)
+            mail.login(user, app_password)
+            return mail
+        except imaplib.IMAP4.error as exc:
+            if _is_auth_failure(exc):
+                raise PermissionError(
+                    f"IMAP authentication failed for {user}: {exc}. "
+                    "Rotate GMAIL_APP_PASSWORD in .env (or keyring service='ironledger', "
+                    "username='gmail_app_password') and re-run."
+                ) from exc
+            if attempt >= attempts:
+                raise
+            delay = min(2 ** (attempt - 1), 8)
+            print(
+                f"IMAP error on attempt {attempt}/{attempts}: {exc}; retrying in {delay}s...",
+                file=sys.stderr,
+            )
+            time.sleep(delay)
+        except (OSError, TimeoutError) as exc:
+            if attempt >= attempts:
+                raise
+            delay = min(2 ** (attempt - 1), 8)
+            print(
+                f"Transient IMAP connection error on attempt {attempt}/{attempts}: {exc}; retrying in {delay}s...",
+                file=sys.stderr,
+            )
+            time.sleep(delay)
+    raise RuntimeError("Unreachable")  # pragma: no cover
 
 
 def main() -> int:
     args = parse_args()
 
-    app_password = args.password
+    app_password = resolve_app_password(args.password, args.user)
     if not app_password:
-        app_password = getpass.getpass(f"Google App Password for {args.user}: ")
-
-    if not app_password:
-        print("Error: Google App Password is required.", file=sys.stderr)
+        print(
+            "Error: GMAIL_APP_PASSWORD is not set (checked env, keyring, and non-interactive stdin). "
+            "Set GMAIL_APP_PASSWORD in C:\\dev\\IronLedger\\.env or Windows keyring.",
+            file=sys.stderr,
+        )
         return 1
-
-    app_password = app_password.replace(" ", "")
 
     print(f"Connecting to imap.gmail.com:993 as {args.user}...")
     try:
-        mail = imaplib.IMAP4_SSL("imap.gmail.com", 993)
-        mail.login(args.user, app_password)
-    except Exception as e:
-        print(f"IMAP authentication failed: {e}", file=sys.stderr)
+        mail = connect_imap(args.user, app_password, timeout=args.timeout, retries=args.retries)
+    except PermissionError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    except Exception as exc:
+        print(f"IMAP connection failed: {exc}", file=sys.stderr)
         return 1
 
     try:
@@ -175,14 +260,20 @@ def main() -> int:
 
             filename = f"{date_str}_{sender}_{subject}_{uid}.eml"
             dest_path = args.out_dir / filename
+            tmp_path = args.out_dir / f".{filename}.tmp"
 
-            dest_path.write_bytes(raw_eml)
+            tmp_path.write_bytes(raw_eml)
+            tmp_path.replace(dest_path)
             downloaded += 1
 
             if args.add_label:
-                mail.uid("STORE", uid_bytes, "+X-GM-LABELS", f'("{args.add_label}")')
+                lbl_status, _ = mail.uid("STORE", uid_bytes, "+X-GM-LABELS", f'("{args.add_label}")')
+                if lbl_status != "OK":
+                    print(f"[{idx}/{len(uids)}] Warning: failed to add label '{args.add_label}' to UID {uid}", file=sys.stderr)
             if args.remove_label:
-                mail.uid("STORE", uid_bytes, "-X-GM-LABELS", f'("{args.remove_label}")')
+                lbl_status, _ = mail.uid("STORE", uid_bytes, "-X-GM-LABELS", f'("{args.remove_label}")')
+                if lbl_status != "OK":
+                    print(f"[{idx}/{len(uids)}] Warning: failed to remove label '{args.remove_label}' from UID {uid}", file=sys.stderr)
 
             print(f"[{idx}/{len(uids)}] Saved: {filename}")
 

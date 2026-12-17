@@ -87,7 +87,7 @@ def main() -> int:
             except Exception as exc:
                 parse_errors += 1
                 if idx <= 10 or idx % 500 == 0:
-                    print(f"[{idx}/{len(eml_files)}] Parse skip {file_path.name}: {exc}", file=sys.stderr)
+                    print(f"[{idx}/{len(eml_files)}] Parse skip {file_path.name}: {exc}")
                 continue
 
             if args.dry_run:
