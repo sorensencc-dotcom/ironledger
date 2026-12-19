@@ -1,9 +1,3 @@
----
-ijfw_version: 1.6.5
-ijfw_schema: 1
-type: code
----
-
 # AGENTS.md
 
 This file follows the open AGENTS.md spec (https://agents.md/) and is the
@@ -16,23 +10,6 @@ rows (text layer) are more evidence on an existing charge, confirmed in the
 existing inbox. New formats are adapters into that linker. Never a second
 posting for a confirmed match. Never auto-attach. Packaging waits.
 
-<!-- IJFW-MEMORY-START -->
-Memory: `.ijfw/memory/` — brief.md, research.md, handoff.md
-Last: Phase 15 shipped 2026-09-15 on main (HEAD e68ef25). Next: real PDF try-on vs SimpleFIN. Handoff: docs/meta/plans/ironledger-phase-15-handoff.md.
-<!-- IJFW-MEMORY-END -->
-
-<!-- IJFW-ROUTING-START -->
-Project-level plan/build → ijfw-workflow. After brief lock → ijfw-plan. Do not start execute until the user approves the plan.
-<!-- IJFW-ROUTING-END -->
-
-<!-- IJFW-AGENTS-START -->
-<!-- IJFW-AGENTS-END -->
-
-<!-- IJFW-BLACKBOARD-START -->
-{}
-<!-- IJFW-BLACKBOARD-END -->
-
-<!-- IJFW-DISCIPLINE-START -->
 # Code Discipline
 
 Working code only. Finish the job. Plausibility is not correctness.
@@ -77,4 +54,45 @@ on a plausible-looking diff alone.
 Plaintext Beancount is the accounting authority. SQLite is a disposable
 projection. Zero runtime `import beancount` in `src/ironledger`. Money path
 is integer minor units only — no float division.
-<!-- IJFW-DISCIPLINE-END -->
+
+<!-- graft:start -->
+## Graft — repo context graph
+
+This repo is indexed in `graft/`: small linked markdown nodes that explain each
+system and carry exact file:line spans, kept in sync with the code through git.
+
+For ANY task here — understanding how something works, finding where code lives,
+or scoping a change — get context from the graph before grepping or opening
+source files. Re-ask freely (it's cheap) and reuse literal identifiers you
+already have (symbol, error string, file name) as the query. New to this repo?
+Run `graft map` first — a token-budgeted orientation (dir clusters, hubs,
+hotspots), no LLM, no key.
+
+- Run `graft ask "<your question>" --source` → ranked nodes with the relevant
+  code spans inlined (each hit's ≤8-line crux by default; `--full` for whole
+  definitions when the crux isn't enough). Match the tool to the task shape:
+  for understanding or editing, the top node IS the answer — cite its
+  `covers:` file:line spans and edit straight from `--source`. For
+  exhaustive tasks ("every occurrence / every caller of this pattern"), ranked
+  results are top-N, not complete — run `graft grep "<literal>"` instead
+  (exhaustive over indexed files, grouped by enclosing symbol), falling back
+  to raw `grep -rn` only for unindexed files.
+- `graft skeleton <file>` → every definition's signature + span, ~10× cheaper
+  than reading the file; use it to skim an API surface.
+- `graft callers <symbol>` gives precomputed, exact edges — who calls this.
+  Add `--direction out` for what it calls, or `--depth N` to walk
+  transitively for the full blast radius. For structural questions, skip
+  ranking and use this directly.
+- Or browse: `graft/INDEX.md` lists every node; follow the links.
+- Monorepos and folders of multiple repos rank fairly across sub-projects —
+  hits carry `[scope/]` labels naming which one they're from. Narrow with
+  `graft ask "<task>" --in <scope>/` once you know where you're working.
+
+If a returned span is truncated ("+N more lines"), open the file at that exact
+range before finalizing. Only open source files when a node genuinely lacks a
+needed detail, and then at the exact file:line the node points to — never
+re-read whole files.
+
+After big code changes, refresh the graph with `graft build` (deterministic,
+no API key, $0).
+<!-- graft:end -->
