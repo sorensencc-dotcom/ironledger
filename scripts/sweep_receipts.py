@@ -25,6 +25,7 @@ KEYRING_SERVICE = "ironledger"
 KEYRING_USERNAME = "gmail_app_password"
 DEFAULT_TIMEOUT_SECONDS = 30
 DEFAULT_RETRIES = 3
+DEFAULT_MAX_RUNTIME_SECONDS = 1800
 
 
 DEFAULT_QUERY = (
@@ -99,6 +100,12 @@ def parse_args() -> argparse.Namespace:
         help=f"IMAP socket timeout in seconds (default: {DEFAULT_TIMEOUT_SECONDS})",
     )
     parser.add_argument(
+        "--max-runtime-seconds",
+        type=float,
+        default=DEFAULT_MAX_RUNTIME_SECONDS,
+        help=f"Overall sweep budget in seconds before stopping cleanly (0 disables; default: {DEFAULT_MAX_RUNTIME_SECONDS})",
+    )
+    parser.add_argument(
         "--retries",
         type=int,
         default=DEFAULT_RETRIES,
@@ -168,6 +175,10 @@ def connect_imap(user: str, app_password: str, timeout: float, retries: int) -> 
 
 
 def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(line_buffering=True)
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(line_buffering=True)
     args = parse_args()
 
     app_password = resolve_app_password(args.password, args.user)
@@ -221,8 +232,15 @@ def main() -> int:
 
         downloaded = 0
         skipped = 0
+        sweep_started = time.monotonic()
 
         for idx, uid_bytes in enumerate(uids, start=1):
+            if args.max_runtime_seconds > 0 and (time.monotonic() - sweep_started) >= args.max_runtime_seconds:
+                print(
+                    f"[TIMEOUT] Reached max runtime ({args.max_runtime_seconds}s) at {idx - 1}/{len(uids)} messages; stopping cleanly.",
+                    file=sys.stderr,
+                )
+                break
             uid = uid_bytes.decode("ascii")
 
             # Check if this UID was already exported
