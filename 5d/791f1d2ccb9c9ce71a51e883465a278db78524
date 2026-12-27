@@ -1,0 +1,14 @@
+scripts/sweep_receipts.py
+  h_b6ab47e9bb31bd 28,102-107,178-181,235,238-243
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5d791f1d2ccb9c9ce71a51e883465a278db78524",
+  "prompts": {},
+  "humans": {
+    "h_b6ab47e9bb31bd": {
+      "author": "Iron-Hammer <iron-hammer@ironledger.local>"
+    }
+  }
+}
