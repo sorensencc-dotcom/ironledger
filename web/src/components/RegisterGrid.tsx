@@ -44,13 +44,14 @@ const RegisterCategoryCellImpl: React.FC<RegisterCategoryCellProps> = ({ categor
   return (
     <div className="col-span-3 min-w-0 flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
       <div className="flex-1 min-w-0">
-        <AccountTypeahead value={value} onChange={setValue} rules={rules} placeholder="Expenses:Auto" />
+        <AccountTypeahead value={value} onChange={setValue} rules={rules} placeholder="Expenses:Auto" ariaLabel="Category account" />
       </div>
       {dirty && onApply && (
         <button
           type="button"
           onClick={() => onApply(value.trim())}
           title="Apply category"
+          aria-label="Apply category"
           className="shrink-0 p-1.5 rounded-[4px] border border-ember/40 text-ember hover:bg-ember/10 transition-colors"
         >
           <Check className="w-3.5 h-3.5" />
@@ -193,7 +194,11 @@ const RegisterGridImpl: React.FC<RegisterGridProps> = ({
         {transactions.length === 0 ? (
           <div className="p-12 text-center text-ash flex flex-col items-center justify-center space-y-2">
             <AlertCircle className="w-6 h-6 text-rust" />
-            <p className="font-serif italic text-sm">No staged transactions matching criteria.</p>
+            <p className="font-serif italic text-sm">
+              {statusFilter || searchQuery.trim()
+                ? 'No staged transactions match this filter.'
+                : 'No staged transactions in inbox.'}
+            </p>
           </div>
         ) : (
           <>
@@ -254,6 +259,7 @@ const RegisterGridImpl: React.FC<RegisterGridProps> = ({
                       onApprove(tx.staged_id);
                     }}
                     title="Approve (Enter)"
+                    aria-label="Approve transaction"
                     className="p-1 hover:bg-gain-tint text-gain-bright transition-colors"
                   >
                     <Check className="w-3.5 h-3.5" />
@@ -265,6 +271,7 @@ const RegisterGridImpl: React.FC<RegisterGridProps> = ({
                       onOpenSplit(tx);
                     }}
                     title="Split Postings"
+                    aria-label="Split postings"
                     className="p-1 hover:bg-card-hover text-ash hover:text-white transition-colors"
                   >
                     <Split className="w-3.5 h-3.5" />
@@ -275,6 +282,7 @@ const RegisterGridImpl: React.FC<RegisterGridProps> = ({
                       onReject(tx.staged_id);
                     }}
                     title="Reject (X)"
+                    aria-label="Reject transaction"
                     className="p-1 hover:bg-loss-tint text-loss-bright transition-colors"
                   >
                     <X className="w-3.5 h-3.5" />

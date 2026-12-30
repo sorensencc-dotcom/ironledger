@@ -9,6 +9,7 @@ interface AccountTypeaheadProps {
   rules: Rule[];
   placeholder?: string;
   disabled?: boolean;
+  ariaLabel?: string;
 }
 
 const MENU_MARGIN = 4;
@@ -20,6 +21,7 @@ export const AccountTypeahead: React.FC<AccountTypeaheadProps> = ({
   rules,
   placeholder = 'Expenses:Groceries',
   disabled = false,
+  ariaLabel,
 }) => {
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
@@ -129,6 +131,7 @@ export const AccountTypeahead: React.FC<AccountTypeaheadProps> = ({
         role="combobox"
         aria-expanded={open}
         aria-autocomplete="list"
+        aria-label={ariaLabel}
         disabled={disabled}
         value={value}
         placeholder={placeholder}

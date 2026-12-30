@@ -223,7 +223,7 @@ const InspectorSidecarImpl: React.FC<InspectorSidecarProps> = ({
                   checked={chosenCandidate === c.staged_id}
                   onChange={() => setChosenCandidate(c.staged_id)}
                 />
-                <span>{c.date} {humanizePayee(c.payee)} ({c.minor_units})</span>
+                <span>{c.date} {humanizePayee(c.payee)} ({formatMinor(c.minor_units)} {transaction.currency})</span>
               </label>
             ))}
           </div>
@@ -298,7 +298,7 @@ const InspectorSidecarImpl: React.FC<InspectorSidecarProps> = ({
             }}
             className="px-2 py-1 text-[11px] uppercase tracking-wider border border-ember/40 text-ember disabled:opacity-40"
           >
-            Apply split
+            Accept split proposal
           </button>
         </div>
       )}
