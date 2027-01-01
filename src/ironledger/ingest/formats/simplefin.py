@@ -11,11 +11,15 @@ from pathlib import Path
 import sqlite3
 import ssl
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
 from ironledger.audit import append_audit_event
 from ironledger.security.secrets import (
+    AllowlistedRedirectError,
+    SSRFViolationError,
     get_access_url,
     make_no_redirect_opener,
     mask_access_url,
@@ -104,18 +108,74 @@ def fetch_accounts(
     end_ts = int(end_dt.timestamp())
     url = f"{base}?start-date={start_ts}&end-date={end_ts}"
     credentials = base64.b64encode(f"{username}:{password}".encode()).decode()
-    req = urllib.request.Request(
-        url,
-        headers={
-            "Authorization": f"Basic {credentials}",
-            "User-Agent": "IronLedger/0.15",
-        },
+    req_headers = {
+        "Authorization": f"Basic {credentials}",
+        "User-Agent": "IronLedger/0.15",
+    }
+    req = urllib.request.Request(url, headers=req_headers)
+    opener = make_no_redirect_opener(
+        ssl_context=_make_tls_context(),
+        pinned_ip=pinned_ip,
+        allow_allowlisted_redirects=True,
     )
-    opener = make_no_redirect_opener(ssl_context=_make_tls_context(), pinned_ip=pinned_ip)
-    try:
-        with opener.open(req, timeout=30.0) as resp:
-            raw_bytes = resp.read()
-    except Exception:
+    last_exc: Exception | None = None
+    redirects = 0
+    max_redirects = 3
+    attempt = 0
+    while attempt < 3:
+        try:
+            with opener.open(req, timeout=90.0) as resp:
+                raw_bytes = resp.read()
+            last_exc = None
+            break
+        except AllowlistedRedirectError as redir:
+            if redirects >= max_redirects:
+                err = SSRFViolationError(f"Exceeded maximum redirects ({max_redirects})")
+                append_audit_event(
+                    conn,
+                    actor="system",
+                    action="SIMPLEFIN_FETCH_ERROR",
+                    target=mask_access_url(redir.url),
+                    result="error",
+                )
+                conn.commit()
+                raise err from redir
+            redirects += 1
+            try:
+                pinned_ip = validate_ssrf_safe(redir.url)
+            except Exception:
+                append_audit_event(
+                    conn,
+                    actor="system",
+                    action="SIMPLEFIN_FETCH_ERROR",
+                    target=mask_access_url(redir.url),
+                    result="error",
+                )
+                conn.commit()
+                raise
+            url = redir.url
+            req = urllib.request.Request(url, headers=req_headers)
+            opener = make_no_redirect_opener(
+                ssl_context=_make_tls_context(),
+                pinned_ip=pinned_ip,
+                allow_allowlisted_redirects=True,
+            )
+        except (TimeoutError, urllib.error.URLError) as exc:
+            last_exc = exc
+            attempt += 1
+            if attempt < 3:
+                time.sleep(2 ** (attempt - 1))
+        except Exception:
+            append_audit_event(
+                conn,
+                actor="system",
+                action="SIMPLEFIN_FETCH_ERROR",
+                target=mask_access_url(url),
+                result="error",
+            )
+            conn.commit()
+            raise
+    if last_exc is not None:
         append_audit_event(
             conn,
             actor="system",
@@ -124,7 +184,7 @@ def fetch_accounts(
             result="error",
         )
         conn.commit()
-        raise
+        raise last_exc
     ev_path = archive_evidence(raw_bytes, evidence_dir=evidence_dir)
     sha256 = hashlib.sha256(raw_bytes).hexdigest()
     append_audit_event(

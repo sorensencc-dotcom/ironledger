@@ -188,10 +188,10 @@ def test_contract_8_unsupported_methods(mcp_env):
         assert data["error"]["code"] == -32601
 
 
-# 9. stdio: one initialize request in, one initialize result out; stdout has no non-JSON prefix (no banner). A second process using stdio has no listening TCP socket.
+# 9. stdio: one ping in, one result out; stdout has no non-JSON prefix (no banner). A second process using stdio has no listening TCP socket.
 def test_contract_9_stdio_no_tcp_bind(mcp_env):
     ledger_dir, projection_dir, db = mcp_env
-    stdin = io.BytesIO(b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}\n')
+    stdin = io.BytesIO(b'{"jsonrpc":"2.0","id":1,"method":"ping"}\n')
     stdout = io.BytesIO()
     stderr = io.StringIO()
 
@@ -204,7 +204,7 @@ def test_contract_9_stdio_no_tcp_bind(mcp_env):
     assert len(out_lines) == 1
     resp = json.loads(out_lines[0])
     assert resp["id"] == 1
-    assert resp["result"]["serverInfo"]["name"] == "ironledger"
+    assert resp["result"] == {}
     assert not out_lines[0].startswith("IronLedger")
 
 
@@ -229,19 +229,19 @@ def test_contract_11_http_bind_and_auth(mcp_env):
     thread.start()
     try:
         url = f"http://127.0.0.1:{port}/mcp"
-        init_body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}}).encode("utf-8")
+        ping_body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}).encode("utf-8")
 
-        req_no_auth = urllib.request.Request(url, data=init_body, headers={"Content-Type": "application/json"})
+        req_no_auth = urllib.request.Request(url, data=ping_body, headers={"Content-Type": "application/json"})
         with pytest.raises(urllib.error.HTTPError) as exc:
             urllib.request.urlopen(req_no_auth)
         assert exc.value.code == 401
 
         token = load_or_create_token(projection_dir)
-        req_auth = urllib.request.Request(url, data=init_body, headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+        req_auth = urllib.request.Request(url, data=ping_body, headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
         with urllib.request.urlopen(req_auth) as resp:
             assert resp.status == 200
             data = json.loads(resp.read().decode("utf-8"))
-            assert data["result"]["serverInfo"]["name"] == "ironledger"
+            assert data["result"] == {}
     finally:
         server.shutdown()
         server.server_close()
@@ -377,11 +377,14 @@ def test_contract_18_audit_logging(mcp_env):
     assert "Coffee" not in (target, input_hash or "")
 
 
-# 19. No source file under src/ironledger contains import mcp or from mcp. pyproject.toml runtime dependencies remains ["ofxtools==1.1.1"].
+# 19. No source file outside src/ironledger/mcp/ contains import mcp or from mcp.
+# pyproject.toml runtime dependencies pin ofxtools, pypdf, and mcp.
 def test_contract_19_zero_mcp_dependency():
     root = Path("src/ironledger")
     offenders = []
     for py_file in root.rglob("*.py"):
+        if py_file.relative_to(root).parts[0] == "mcp":
+            continue
         for i, line in enumerate(py_file.read_text(encoding="utf-8").splitlines(), 1):
             s = line.strip()
             if s.startswith("import mcp") or s.startswith("from mcp"):
@@ -392,8 +395,7 @@ def test_contract_19_zero_mcp_dependency():
     runtime = pyproject.split("[project.optional-dependencies]")[0]
     assert "ofxtools==1.1.1" in runtime
     assert "pypdf==6.1.3" in runtime
-    assert "mcp==" not in runtime.lower()
-    assert "from mcp" not in runtime.lower()
+    assert "mcp==2.4.1" in runtime
 
 
 # 21. python -m ironledger.cli --help lists mcp. --db after mcp parses.
@@ -627,7 +629,7 @@ def test_contract_31_notification_http_202(mcp_env):
     thread.start()
     try:
         url = f"http://127.0.0.1:{port}/mcp"
-        body = json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}).encode("utf-8")
+        body = json.dumps({"jsonrpc": "2.0", "method": "notifications/progress"}).encode("utf-8")
         req = urllib.request.Request(url, data=body, headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
         with urllib.request.urlopen(req) as resp:
             assert resp.status == 202

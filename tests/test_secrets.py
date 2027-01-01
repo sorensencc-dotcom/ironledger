@@ -389,3 +389,45 @@ def test_claim_setup_token_audit_failure_does_not_mask_original_exception(conn):
             claim_setup_token("invalid-base64", conn)
 
 
+def test_redirect_handler_allowlisted_host_raises_allowlisted_redirect():
+    from ironledger.security.secrets import AllowlistedRedirectError, make_no_redirect_opener
+
+    opener = make_no_redirect_opener(allow_allowlisted_redirects=True)
+    redirect_handlers = [
+        h for h in opener.handlers if isinstance(h, urllib.request.HTTPRedirectHandler)
+    ]
+    assert len(redirect_handlers) == 1
+    handler = redirect_handlers[0]
+
+    with pytest.raises(AllowlistedRedirectError) as excinfo:
+        handler.redirect_request(
+            req=MagicMock(),
+            fp=None,
+            code=302,
+            msg="Found",
+            headers={},
+            newurl="https://beta-bridge.simplefin.org/simplefin/accounts?start-date=1",
+        )
+    assert excinfo.value.url == "https://beta-bridge.simplefin.org/simplefin/accounts?start-date=1"
+
+
+def test_redirect_handler_allowlisted_mode_still_blocks_unknown_host():
+    from ironledger.security.secrets import make_no_redirect_opener
+
+    opener = make_no_redirect_opener(allow_allowlisted_redirects=True)
+    redirect_handlers = [
+        h for h in opener.handlers if isinstance(h, urllib.request.HTTPRedirectHandler)
+    ]
+    handler = redirect_handlers[0]
+
+    with pytest.raises(SSRFViolationError, match="blocked by SSRF guard"):
+        handler.redirect_request(
+            req=MagicMock(),
+            fp=None,
+            code=302,
+            msg="Found",
+            headers={},
+            newurl="https://evil.com/simplefin/accounts",
+        )
+
+

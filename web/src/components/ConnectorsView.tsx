@@ -155,7 +155,7 @@ export const ConnectorsView: React.FC<ConnectorsViewProps> = ({
                     {cred?.has_credentials ? (
                       <span className="text-[#8fc79e] font-bold">Enveloped</span>
                     ) : (
-                      <span className="text-[#e0a84c]">No Key</span>
+                      <span className="text-[#e0a84c]">Key missing</span>
                     )}
                   </div>
                   <button
@@ -169,7 +169,7 @@ export const ConnectorsView: React.FC<ConnectorsViewProps> = ({
                     ) : (
                       <Play className="w-3 h-3" />
                     )}
-                    <span>Trigger</span>
+                    <span>{isTriggering ? 'Syncing…' : (p.circuit_breaker_state === 'OPEN' ? 'Breaker open' : 'Run sync')}</span>
                   </button>
                 </div>
               </div>

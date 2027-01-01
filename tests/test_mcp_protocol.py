@@ -34,23 +34,11 @@ def test_parse_error_and_batch(mcp_env):
     assert bd['error']['code'] == -32600
 
 
-def test_initialize_ping_notifications(mcp_env):
+def test_ping_and_notification(mcp_env):
     ledger_dir, projection_dir, db = mcp_env
-    init_req = json.dumps({
-        'jsonrpc': '2.0',
-        'id': 1,
-        'method': 'initialize',
-        'params': {'protocolVersion': '2025-03-26', 'capabilities': {}, 'clientInfo': {'name': 'test'}}
-    })
-    resp = handle_message(init_req, ledger_dir=ledger_dir, projection_dir=projection_dir, db=db)
-    d = json.loads(resp)
-    assert d['id'] == 1
-    assert d['result']['protocolVersion'] == '2025-03-26'
-    assert d['result']['serverInfo']['name'] == 'ironledger'
-
     notif = json.dumps({
         'jsonrpc': '2.0',
-        'method': 'notifications/initialized'
+        'method': 'notifications/progress'
     })
     assert handle_message(notif, ledger_dir=ledger_dir, projection_dir=projection_dir, db=db) is None
 

@@ -49,19 +49,25 @@ const TopHUDImpl: React.FC<TopHUDProps> = ({
   const isSafe = safeMode?.enabled ?? true;
 
   // Multi-threshold Freshness Indicator (<5s green, 5-30s amber, >30s rose pulse)
-  const latency = freshness?.latency_seconds ?? 999;
-  let freshnessColor = 'bg-loss-tint text-loss-bright border-loss/40 animate-pulse';
-  let freshnessDot = 'bg-loss-bright';
-  let freshnessLabel = latency >= 999 ? 'PROJECTION: DESYNC' : `PROJECTION: ${latency.toFixed(1)}s`;
+  const latency = freshness?.latency_seconds;
+  let freshnessColor = 'border-border bg-black/40 text-ash';
+  let freshnessDot = 'bg-ash';
+  let freshnessLabel = 'PROJECTION: —';
 
-  if (latency < 5) {
-    freshnessColor = 'bg-gain-tint text-gain-bright border-gain/40';
-    freshnessDot = 'bg-gain-bright';
-    freshnessLabel = `PROJECTION: ${latency.toFixed(1)}s`;
-  } else if (latency <= 30) {
-    freshnessColor = 'bg-brass/10 text-brass border-brass/40';
-    freshnessDot = 'bg-brass';
-    freshnessLabel = `PROJECTION: STALE (${latency.toFixed(1)}s)`;
+  if (latency != null) {
+    if (latency < 5) {
+      freshnessColor = 'bg-gain-tint text-gain-bright border-gain/40';
+      freshnessDot = 'bg-gain-bright';
+      freshnessLabel = `PROJECTION: ${latency.toFixed(1)}s`;
+    } else if (latency <= 30) {
+      freshnessColor = 'bg-brass/10 text-brass border-brass/40';
+      freshnessDot = 'bg-brass';
+      freshnessLabel = `PROJECTION: STALE (${latency.toFixed(1)}s)`;
+    } else {
+      freshnessColor = 'bg-loss-tint text-loss-bright border-loss/40 animate-pulse';
+      freshnessDot = 'bg-loss-bright';
+      freshnessLabel = latency >= 999 ? 'PROJECTION: DESYNC' : `PROJECTION: ${latency.toFixed(1)}s`;
+    }
   }
 
   // SimpleFIN Aggregator Ingestion Status Indicator
@@ -157,7 +163,7 @@ const TopHUDImpl: React.FC<TopHUDProps> = ({
           {/* Projection Freshness Pill */}
           <div className={`px-2 py-0.5 border flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${freshnessColor}`}>
             <span className={`w-1.5 h-1.5 shrink-0 ${freshnessDot}`} />
-            <RefreshCw className={`w-3 h-3 shrink-0 ${latency > 5 ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3 h-3 shrink-0 ${latency != null && latency > 5 ? 'animate-spin' : ''}`} />
             <span>{freshnessLabel}</span>
           </div>
 
@@ -252,7 +258,7 @@ const TopHUDImpl: React.FC<TopHUDProps> = ({
             className="px-4 py-1 bg-ember hover:bg-ember/90 text-black font-extrabold flex items-center gap-1.5 shadow-sm transition-colors disabled:opacity-50 whitespace-nowrap"
           >
             {isCompiling ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : null}
-            <span>Compile</span>
+            <span>{isCompiling ? 'Compiling…' : 'Compile ledger'}</span>
           </button>
         </div>
       </div>
