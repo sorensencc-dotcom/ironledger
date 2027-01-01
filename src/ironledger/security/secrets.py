@@ -19,6 +19,7 @@ import keyring
 from ironledger.audit import append_audit_event
 
 __all__ = [
+    "AllowlistedRedirectError",
     "CredentialsNotFoundError",
     "SSRFViolationError",
     "SIMPLEFIN_ALLOWED_HOSTS",
@@ -45,6 +46,14 @@ class CredentialsNotFoundError(Exception):
 
 class SSRFViolationError(Exception):
     """A URL failed the SSRF allowlist or IP guard."""
+
+
+class AllowlistedRedirectError(Exception):
+    """Raised when an HTTP redirect targets an allowlisted SimpleFIN host."""
+
+    def __init__(self, url: str) -> None:
+        super().__init__(mask_access_url(url))
+        self.url = url
 
 
 def mask_access_url(url: str) -> str:
@@ -104,9 +113,23 @@ class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
 def make_no_redirect_opener(
     ssl_context: ssl.SSLContext | None = None,
     pinned_ip: str | None = None,
+    *,
+    allow_allowlisted_redirects: bool = False,
 ) -> urllib.request.OpenerDirector:
     class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[override]
+            if allow_allowlisted_redirects:
+                parsed = urllib.parse.urlparse(newurl)
+                try:
+                    port = parsed.port
+                except ValueError:
+                    port = -1
+                if (
+                    parsed.scheme == "https"
+                    and port in (None, 443)
+                    and (parsed.hostname or "") in SIMPLEFIN_ALLOWED_HOSTS
+                ):
+                    raise AllowlistedRedirectError(newurl)
             raise SSRFViolationError(
                 f"HTTP redirect to {mask_access_url(newurl)!r} blocked by SSRF guard"
             )

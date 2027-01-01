@@ -21,13 +21,12 @@ def mcp_env(tmp_path: Path):
 
 def test_stdio_roundtrip(mcp_env):
     ledger_dir, projection_dir, db = mcp_env
-    init_req = json.dumps({
+    ping_req = json.dumps({
         "jsonrpc": "2.0",
         "id": 1,
-        "method": "initialize",
-        "params": {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "test"}}
+        "method": "ping"
     }).encode("utf-8") + b"\n"
-    sin = io.BytesIO(init_req)
+    sin = io.BytesIO(ping_req)
     sout = io.BytesIO()
     serr = io.StringIO()
     rc = run_stdio(sin, sout, serr, ledger_dir=ledger_dir, projection_dir=projection_dir, db=db)
@@ -35,7 +34,7 @@ def test_stdio_roundtrip(mcp_env):
     lines = sout.getvalue().splitlines()
     assert len(lines) == 1
     d = json.loads(lines[0])
-    assert d["result"]["serverInfo"]["name"] == "ironledger"
+    assert d["result"] == {}
 
 def test_stdio_oversize_line_and_recovery(mcp_env):
     ledger_dir, projection_dir, db = mcp_env

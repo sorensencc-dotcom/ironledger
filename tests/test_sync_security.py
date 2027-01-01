@@ -148,3 +148,79 @@ def test_fetch_accounts_blocks_http_redirect(conn, tmp_path, monkeypatch):
     handler = [h for h in opener.handlers if hasattr(h, "redirect_request")][0]
     with pytest.raises(SSRFViolationError, match="HTTP redirect to .* blocked by SSRF guard"):
         handler.redirect_request(req, None, 302, "Found", {}, "https://evil.com/leak")
+
+
+def test_fetch_accounts_follows_allowlisted_redirect(conn, tmp_path, monkeypatch):
+    import socket
+
+    monkeypatch.setenv(
+        "IRONLEDGER_SIMPLEFIN_ACCESS_URL",
+        "https://testuser:testpass@bridge.simplefin.org/simplefin",
+    )
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda *a, **kw: [(None, None, None, None, ("1.2.3.4", 443))],
+    )
+
+    from ironledger.security.secrets import AllowlistedRedirectError
+
+    raw_payload = b'{"accounts": []}'
+    mock_resp = MagicMock()
+    mock_resp.read.return_value = raw_payload
+    mock_resp.__enter__.return_value = mock_resp
+    mock_resp.__exit__.return_value = False
+
+    redirect_url = "https://beta-bridge.simplefin.org/simplefin/accounts?start-date=1&end-date=2"
+    opener_first = MagicMock()
+    opener_first.open.side_effect = AllowlistedRedirectError(redirect_url)
+    opener_second = MagicMock()
+    opener_second.open.return_value = mock_resp
+
+    with patch(
+        "ironledger.ingest.formats.simplefin.make_no_redirect_opener",
+        side_effect=[opener_first, opener_second],
+    ) as mock_factory:
+        result = fetch_accounts(
+            conn,
+            start_date=datetime(2026, 1, 1, tzinfo=timezone.utc),
+            end_date=datetime(2026, 1, 31, tzinfo=timezone.utc),
+            evidence_dir=tmp_path,
+        )
+
+    assert result == {"accounts": []}
+    assert mock_factory.call_count == 2
+    assert opener_second.open.call_args[0][0].full_url == redirect_url
+    assert opener_second.open.call_args[0][0].get_header("Authorization").startswith("Basic ")
+
+
+def test_fetch_accounts_rejects_excessive_redirects(conn, tmp_path, monkeypatch):
+    import socket
+
+    monkeypatch.setenv(
+        "IRONLEDGER_SIMPLEFIN_ACCESS_URL",
+        "https://testuser:testpass@bridge.simplefin.org/simplefin",
+    )
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda *a, **kw: [(None, None, None, None, ("1.2.3.4", 443))],
+    )
+
+    from ironledger.security.secrets import AllowlistedRedirectError
+
+    redirect_url = "https://beta-bridge.simplefin.org/simplefin/accounts?loop=1"
+    mock_opener = MagicMock()
+    mock_opener.open.side_effect = AllowlistedRedirectError(redirect_url)
+
+    with patch(
+        "ironledger.ingest.formats.simplefin.make_no_redirect_opener",
+        return_value=mock_opener,
+    ):
+        with pytest.raises(SSRFViolationError, match="Exceeded maximum redirects"):
+            fetch_accounts(
+                conn,
+                start_date=datetime(2026, 1, 1, tzinfo=timezone.utc),
+                end_date=datetime(2026, 1, 31, tzinfo=timezone.utc),
+                evidence_dir=tmp_path,
+            )
