@@ -1,0 +1,24 @@
+web/src/components/AccountTypeahead.tsx
+  h_b6ab47e9bb31bd 12,24,134
+web/src/components/ConnectorsView.tsx
+  h_b6ab47e9bb31bd 158,172
+web/src/components/InspectorSidecar.tsx
+  h_b6ab47e9bb31bd 226,301
+web/src/components/RegisterGrid.tsx
+  h_b6ab47e9bb31bd 47,54,197-201,262,274,285
+web/src/components/TaxPanel.tsx
+  h_b6ab47e9bb31bd 46-47,65
+web/src/components/TopHUD.tsx
+  h_b6ab47e9bb31bd 52-55,57-70,166,261
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2ab1ebdf4e4f5488446b011c381b981ab4e49beb",
+  "prompts": {},
+  "humans": {
+    "h_b6ab47e9bb31bd": {
+      "author": "Iron-Hammer <iron-hammer@ironledger.local>"
+    }
+  }
+}

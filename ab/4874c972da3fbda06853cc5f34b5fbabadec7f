@@ -1,0 +1,20 @@
+scripts/ingest_receipts.py
+  h_b6ab47e9bb31bd 90
+scripts/poll-receipts.ps1
+  h_b6ab47e9bb31bd 23-29,31-41,43-59,64,66-73,75-77,79-99,101-106,108-113
+scripts/sweep_receipts.py
+  h_b6ab47e9bb31bd 16-27,95-106,110-169,173,175-179,184-189,263,265-266,270-272,274-276
+tests/test_receipt_sync_scripts.py
+  h_b6ab47e9bb31bd 1-161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ab4874c972da3fbda06853cc5f34b5fbabadec7f",
+  "prompts": {},
+  "humans": {
+    "h_b6ab47e9bb31bd": {
+      "author": "Iron-Hammer <iron-hammer@ironledger.local>"
+    }
+  }
+}

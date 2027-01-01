@@ -1,0 +1,14 @@
+pyproject.toml
+  h_b6ab47e9bb31bd 18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "14590885644edaae9f9e500417fe59ffdaeebaa7",
+  "prompts": {},
+  "humans": {
+    "h_b6ab47e9bb31bd": {
+      "author": "Iron-Hammer <iron-hammer@ironledger.local>"
+    }
+  }
+}
